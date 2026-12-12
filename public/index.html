@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>홀덤 상황 트레이너</title>
 <!--HOLDEM-SERVER-->
-<meta name="claude:search" content="텍사스 홀덤 상황 훈련 게임. 2~10인 랜덤 테이블(블라인드, 스택, 상대 성향)에서 AI 상대들과 한 핸드를 플레이하고, 핸드가 끝나면 각 결정에 대한 승률·팟 오즈 기반 피드백을 받고, 플레이한 이유를 적어 AI 코치와 대화할 수 있습니다(claude.ai 밖에서는 Anthropic API 키 필요). 휴대폰에서도 하단 액션 버튼으로 플레이할 수 있습니다. 초록 펠트 포커 테이블 위에 좌석과 카드가 놓인 모습입니다. Poker hand trainer, Texas Hold'em practice.">
+<meta name="claude:search" content="텍사스 홀덤 상황 훈련 게임. 2~10인 랜덤 테이블(블라인드, 스택, 상대 성향)에서 AI 상대들과 한 핸드를 플레이하거나 9인 토너먼트를 처음부터 끝까지 치고, 핸드가 끝나면 각 결정에 대한 승률·팟 오즈 기반 피드백을 받고, 플레이한 이유를 적어 AI 코치와 대화할 수 있습니다(claude.ai 밖에서는 Anthropic API 키 필요). 휴대폰에서도 하단 액션 버튼으로 플레이할 수 있습니다. 초록 펠트 포커 테이블 위에 좌석과 카드가 놓인 모습입니다. Poker hand trainer, Texas Hold'em practice.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -125,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ef{font-size:12.5px;color:var(--mute);margin:-2px 0 0 0;padding-left:2px}
 .rsn{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rsn button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;font-size:14px}
 .rsn button.on{background:var(--brass);color:#1d1606;border-color:var(--brass)}.rsn .ans{flex-basis:100%;margin:6px 0 0;padding:9px 12px;border-radius:10px;background:rgba(127,127,127,.13);font-size:15px}
+.tbar{max-width:1320px;margin:6px auto 0;padding:8px max(4vw,14px);display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}.tbar[hidden]{display:none}.tbar b{color:var(--brass)}
 .talk{margin-top:10px}
 .keybox{background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}.keybox summary{cursor:pointer;font-weight:600;min-height:28px}
 .keybox p{margin:6px 0;color:var(--mute)}.keybox a{color:var(--brass)}.keybox form{display:flex;flex-wrap:wrap;gap:8px}
@@ -165,8 +166,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 <header class="top">
  <div class="brand"><h1>홀덤 상황 트레이너</h1><p class="sub">랜덤 테이블에서 한 핸드를 플레이하고, 결정마다 피드백을 받고, 이유를 적어 코치와 이야기할 수 있습니다.</p></div>
  <div class="hstat" id="stat"></div>
- <button id="newBtn" class="btn">새 상황</button>
+ <button id="newBtn" class="btn">랜덤 상황</button><button id="tourBtn" class="btn gold">토너먼트</button>
 </header>
+<div class="tbar" id="tbar" hidden></div>
 <main class="wrap">
  <section>
   <div class="tblwrap"><div class="tbl" id="tbl"><div class="felt"></div><div class="center" id="center"></div><div id="seats"></div></div></div>
@@ -261,9 +263,11 @@ function wpick(ws){let t=ws.reduce((a,b)=>a+b[1],0),r=Math.random()*t;for(const 
 function posNames(n){if(n===2)return['BTN/SB','BB'];const rest=['UTG','UTG+1','UTG+2','MP','LJ','HJ','CO'],k=n-3,mid=k?rest.slice(rest.length-k):[];if(k)mid[0]='UTG';return['BTN','SB','BB',...mid]}
 const posOf=i=>posNames(G.n)[(i-G.dealer+G.n)%G.n];
 const shownK=p=>p.shown==='unknown'?AVG:PROF[p.shown];
+let T=null;
+const revealOK=()=>G.phase==='done'&&(!T||T.over);
 
 function newScenario(){
- document.body.classList.remove('acting');
+ document.body.classList.remove('acting');T=null;renderTBar();
  const n=wpick([[2,1],[3,1],[4,1],[5,1.2],[6,1.5],[7,1.4],[8,1.3],[9,1.3],[10,1.2]]);
  const [sb,bb]=pick(BLINDS),ante=Math.random()<.35?bb:0;
  const names=NAMES.slice().sort(()=>Math.random()-.5);
@@ -600,9 +604,9 @@ function renderFeedback(){
  const score=js.length?Math.round(js.reduce((s,x)=>s+x.j.score,0)/js.length):null;
  const cnt=LV.map(l=>l[1]).map(k=>[k,js.filter(x=>x.j.g===k).length]).filter(x=>x[1]);
  try{const s=JSON.parse(localStorage.getItem('holdem-trainer-v1')||'{"h":0,"s":0,"n":0,"net":0}');s.h++;if(score!=null){s.s+=score;s.n++}s.net+=net/G.bb;localStorage.setItem('holdem-trainer-v1',JSON.stringify(s))}catch(e){}
- renderStat();
+ renderStat();if(T){tAfterHand(score);renderInfo()}
  const showC=P.filter(p=>!p.folded).length>1;
- const rv=P.map(p=>{const K=PROF[p.real];const who=p.isHero?'나':p.shown==='unknown'?`${p.name} · 처음 보는 플레이어 → 실제 <b>${K.name}</b>`:`${p.name} · ${K.name}`;
+ const rv=P.map(p=>{const K=PROF[p.real];const who=p.isHero?'나':p.shown==='unknown'?(revealOK()?`${p.name} · 처음 보는 플레이어 → 실제 <b>${K.name}</b>`:`${p.name} · 처음 보는 플레이어 (토너먼트 끝나면 공개)`):`${p.name} · ${K.name}`;
   const hv=G.board.length>=3?HN[catOf(evalHand([...p.cards,...G.board]))]:'';
   const r=p.stack-p.start;
   return`<div class="rv"><div class="cards">${p.cards.map(c=>cardHTML(c,p.folded?'dim':'')).join('')}</div><div class="who">${who}<br><span class="score">${p.folded?'폴드':hv}${r?` · <span class="${r>0?'pos-up':'pos-dn'}">${r>0?'+':''}${bbs(r)}</span>`:''}</span></div></div>`}).join('');
@@ -616,8 +620,8 @@ function renderFeedback(){
    ${j.tips.length?`<ul class="tips">${j.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${talkHTML(i,'왜 이렇게 플레이했는지 코치와 이야기하기')}</div>`).join(''):'<p class="dec">이번 핸드에서는 내가 결정할 상황이 없었습니다.</p>'}
   ${talkHTML(-1,'핸드 전체에 대해 코치에게 묻기')}
   <h2 style="margin-top:12px">모든 핸드 공개</h2><div class="reveal">${rv}</div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn gold" id="nx">다음 상황</button></div>`;
- $('#nx').onclick=newScenario;
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${T?tFootHTML(score):`<button class="btn gold" id="nx">다음 상황</button>`}</div>`;
+ const nx=$('#nx');if(nx)nx.onclick=T?(T.over?startTournament:nextTHand):newScenario;
  G.js=js;G.talks={};bindTalks();bindKey();
  document.querySelectorAll('.rsn').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=G.js[+el.dataset.i].d,a=el.querySelector('.ans');
   el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));a.textContent=answer(d,b.dataset.r)||'이 상황에서는 판단할 정보가 부족합니다.';a.hidden=false}));
@@ -665,7 +669,7 @@ function handText(upTo){
 function afterText(){
  const P=G.players;
  return ['핸드 결과 (사후 정보. 사용자는 결정 당시 이것을 몰랐음):',...G.log.map(l=>l.st?`[${l.t}]`:'  '+l.t),
- ...P.map(p=>`- ${p.name}: ${p.cards.map(cardTxt).join(' ')}${p.folded?' (폴드)':''}, 실제 성향 ${PROF[p.real].name}, 손익 ${bbs(p.stack-p.start)}`)].join('\n')}
+ ...P.map(p=>`- ${p.name}: ${p.cards.map(cardTxt).join(' ')}${p.folded?' (폴드)':''}, 실제 성향 ${p.shown==='unknown'&&!revealOK()?'비공개':PROF[p.real].name}, 손익 ${bbs(p.stack-p.start)}`)].join('\n')}
 function decText(k){const {d,j}=G.js[k];
  return [`검토할 결정: ${k+1}번, ${SN[d.street]}, 포지션 ${d.pos}`,`보드: ${d.board.length?d.board.map(cardTxt).join(' '):'없음'}, 팟 ${bbs(d.pot)}, 콜 금액 ${bbs(d.toCall)}, 남은 스택 ${bbs(d.stack)}`,
  d.eq!=null?`트레이너 추정 승률 ${pc(d.eq)} (상대 성향 범위 가정 시뮬레이션)${d.toCall>0?`, 콜에 필요한 승률 ${pc(d.req)}`:''}`:`핸드 강도 상위 ${pc(d.pct)}, 이 자리 권장 오픈 범위 상위 ${pc(d.openRec)}`,
@@ -775,7 +779,7 @@ function renderInfo(){
  const done=G.phase==='done';
  $('#info').innerHTML=`<div class="chips" style="margin-top:0"><span class="chip">${G.n}인 테이블</span><span class="chip">블라인드 ${fmt(G.sb)}/${fmt(G.bb)}</span>${G.ante?`<span class="chip">BB 앤티 ${fmt(G.ante)}</span>`:''}</div>`+
  G.players.map(p=>{const K=PROF[p.shown],R=PROF[p.real];
-  const stat=p.isHero?'':p.shown==='unknown'?(done?`실제 성향: ${R.name}. ${R.desc}`:K.desc):`${K.desc} 관찰 기록 VPIP ${pc(K.vpip)} · PFR ${pc(K.pfr)}`;
+  const stat=p.isHero?'':p.shown==='unknown'?(done&&revealOK()?`실제 성향: ${R.name}. ${R.desc}`:K.desc):`${K.desc} 관찰 기록 VPIP ${pc(K.vpip)} · PFR ${pc(K.pfr)}`;
   return`<div class="pl"><span class="tg t-${p.isHero?'tag':p.shown}">${p.isHero?'나':K.short}</span><span><span class="nm">${p.name}</span> · ${posOf(p.i)} · ${both(p.stack)}</span>${stat?`<span class="ds">${stat}</span>`:''}</div>`}).join('');
 }
 function renderLog(){$('#log').innerHTML=G.log.map(l=>`<li class="${l.st?'st':''}">${l.t}</li>`).join('');const el=$('#log');el.scrollTop=el.scrollHeight}
@@ -783,19 +787,78 @@ function renderBrief(){
  const me=G.players[0],pos=posOf(0);
  const kinds=G.players.slice(1).reduce((m,p)=>(m[p.shown]=(m[p.shown]||0)+1,m),{});
  $('#log').innerHTML='';
- $('#panel').innerHTML=`<div class="brief"><h2>${G.n===2?'헤즈업 (파이널 2인)':G.n+'인 테이블'} 상황</h2>
+ $('#panel').innerHTML=`<div class="brief"><h2>${T?`${T_N}인 토너먼트 시작 · 시작 칩 ${fmt(T_START)}`:G.n===2?'헤즈업 (파이널 2인)':G.n+'인 테이블'} ${T?'':'상황'}</h2>${T?`<p>블라인드는 ${T_HANDS}핸드마다 오르고, 상위 ${PAY.length}명이 상금권입니다. 내가 탈락하거나 우승하면 끝납니다.</p>`:''}
   <p>블라인드 <b>${fmt(G.sb)}/${fmt(G.bb)}</b>${G.ante?`, BB 앤티 ${fmt(G.ante)}`:''}. 내 자리는 <b>${pos}</b>, 스택은 <b>${both(me.stack)}</b>입니다.</p>
   <div class="chips">${Object.entries(kinds).map(([k,v])=>`<span class="chip"><span class="tg t-${k}">${PROF[k].short}</span> ${v}명</span>`).join('')}</div>
   <p class="status">상대 성향과 스택을 확인한 뒤 시작하세요. 상대 설명은 ${innerWidth>1020?'오른쪽':'아래'} 테이블 정보에 있습니다.</p>
   <button class="btn pri" id="go" style="margin-top:8px">카드 받기</button></div>`;
  $('#go').onclick=()=>{if(innerWidth<=640)$('.tblwrap').scrollIntoView({block:'start',behavior:'smooth'});$('#panel').innerHTML='<div class="status live">카드를 나눠주는 중…</div>';playHand()};
 }
+// ---------- tournament ----------
+const TLV=[[50,100,0],[75,150,0],[100,200,0],[150,300,300],[200,400,400],[300,600,600],[400,800,800],[500,1000,1000],[700,1400,1400],[1000,2000,2000],[1500,3000,3000],[2000,4000,4000],[3000,6000,6000],[5000,10000,10000]];
+const T_HANDS=6,T_START=10000,T_N=9,PAY=[50,30,20];
+function startTournament(){
+ document.body.classList.remove('acting');
+ const names=NAMES.slice().sort(()=>Math.random()-.5),field=[];
+ for(let i=0;i<T_N;i++){let real='tag',shown='tag';
+  if(i>0){shown=wpick([['maniac',.2],['nit',.22],['tag',.24],['station',.2],['unknown',.16]]);real=shown==='unknown'?pick(['maniac','nit','tag','station']):shown}
+  field.push({id:i,name:i===0?'나':names[i],isHero:i===0,real,shown,stack:T_START})}
+ T={field,hand:0,level:0,btn:field[rand(T_N)].id,places:{},scores:[],over:false,first:true,log:[]};
+ nextTHand();
+}
+function alive(){return T.field.filter(p=>p.stack>0)}
+function nextTHand(){
+ if(!T||T.over)return;
+ const al=alive();
+ // move button to next alive player clockwise (skip on first hand)
+ if(!T.first){const ord=T.field;let k=ord.findIndex(p=>p.id===T.btn);for(let j=1;j<=ord.length;j++){const q=ord[(k+j)%ord.length];if(q.stack>0){T.btn=q.id;break}}}
+ else if(!al.some(p=>p.id===T.btn))T.btn=al[0].id;
+ T.level=Math.min(TLV.length-1,Math.floor(T.hand/T_HANDS));T.hand++;
+ const [sb,bb,ante]=TLV[T.level];
+ // seat order starting from hero
+ const hi=al.findIndex(p=>p.isHero),players=al.slice(hi).concat(al.slice(0,hi));
+ players.forEach((p,i)=>Object.assign(p,{i,start:p.stack,cards:[],bet:0,total:0,folded:false,allIn:false,acted:false,pfAct:'none',pf3b:false,aggPost:false,last:'',win:0,val:0}));
+ const n=players.length;
+ G={n,sb,bb,ante,step:Math.max(1,bb/10),players,dealer:players.findIndex(p=>p.id===T.btn),board:[],street:'brief',curBet:0,minRaise:bb,pfRaises:0,agg:null,log:[],decisions:[],phase:'brief',token:Math.random(),turn:-1,heroOut:false};
+ renderTBar();render();
+ if(T.first){T.first=false;renderBrief();return}
+ $('#log').innerHTML='';$('#panel').innerHTML='<div class="status live">카드를 나눠주는 중…</div>';
+ if(innerWidth<=640)$('.tblwrap').scrollIntoView({block:'start',behavior:'smooth'});
+ playHand();
+}
+function tAfterHand(score){
+ if(!T)return;
+ if(score!=null)T.scores.push(score);
+ const busted=G.players.filter(p=>p.stack<=0&&!(p.id in T.places)).sort((a,b)=>a.start-b.start);
+ let left=alive().length;
+ busted.sort((a,b)=>b.start-a.start).forEach((p,k)=>{T.places[p.id]=left+1+k});
+ const hero=T.field[0];
+ if(hero.stack<=0||left===1){if(left===1)T.places[alive()[0].id]=1;T.over=true}
+ renderTBar();
+}
+function tRank(){const al=alive().slice().sort((a,b)=>b.stack-a.stack);return al.findIndex(p=>p.isHero)+1}
+function renderTBar(){
+ const el=$('#tbar');if(!el)return;
+ if(!T){el.hidden=true;return}
+ el.hidden=false;const [sb,bb,ante]=TLV[T.level],al=alive(),avg=al.reduce((s,p)=>s+p.stack,0)/al.length;
+ const toNext=T_HANDS-((T.hand-1)%T_HANDS)-1;
+ el.innerHTML=`<b>토너먼트</b><span>레벨 ${T.level+1} · ${fmt(sb)}/${fmt(bb)}${ante?` · 앤티 ${fmt(ante)}`:''}</span><span>${T.over?'종료':toNext?`다음 레벨까지 ${toNext}핸드`:'이번 핸드 후 레벨 상승'}</span><span>남은 인원 ${al.length}/${T_N}</span>${T.field[0].stack>0?`<span>내 순위 ${tRank()}위 · ${Math.round(T.field[0].stack/bb*10)/10}BB (평균 ${Math.round(avg/bb)}BB)</span>`:''}<span>상금권 ${PAY.length}위까지</span>`;
+}
+function tFootHTML(){
+ if(!T.over)return`<button class="btn gold" id="nx">다음 핸드</button><span class="score" style="align-self:center">핸드 #${T.hand} · 남은 인원 ${alive().length}명</span>`;
+ const place=T.places[0]||1,avg=T.scores.length?Math.round(T.scores.reduce((a,b)=>a+b,0)/T.scores.length):null;
+ const pay=PAY[place-1];
+ return`<div style="flex-basis:100%"><div class="res" style="margin:6px 0"><span class="big ${place<=PAY.length?'pos-up':''}">${place}위</span><span>${place===1?'우승했습니다!':pay?'상금권 입상입니다.':'탈락했습니다.'}${pay?` (상금 ${pay}%)`:''} · ${T.hand}핸드 · 평균 결정 점수 ${avg??'-'}점</span></div>
+ <p class="score">처음 보는 플레이어들의 실제 성향이 위 공개 목록에 표시됩니다.</p></div><button class="btn gold" id="nx">새 토너먼트</button>`;
+}
 function renderStat(){try{const s=JSON.parse(localStorage.getItem('holdem-trainer-v1'));if(s&&s.h)$('#stat').innerHTML=`누적 ${s.h}핸드 · 평균 점수 ${s.n?Math.round(s.s/s.n):'-'} · 손익 ${s.net>=0?'+':''}${Math.round(s.net*10)/10}BB`}catch(e){}}
-$('#newBtn').onclick=newScenario;
+let quitArm=0;
+function guard(fn,btn){return()=>{if(T&&!T.over){if(Date.now()-quitArm>3000){quitArm=Date.now();const o=btn.textContent;btn.textContent='진행 중인 토너먼트를 그만둘까요? 한 번 더 누르세요';setTimeout(()=>btn.textContent=o,3000);return}}quitArm=0;fn()}}
+$('#newBtn').onclick=guard(newScenario,$('#newBtn'));$('#tourBtn').onclick=guard(startTournament,$('#tourBtn'));
 if(window.HOLDEM_USER){const a=document.createElement('a');a.href='/logout';a.className='btn';a.style.cssText='display:inline-flex;align-items:center;text-decoration:none';a.textContent='로그아웃';$('#newBtn').after(a);$('#stat').dataset.user=window.HOLDEM_USER}
 let tipT=0;
 $('#seats').addEventListener('click',e=>{const el=e.target.closest('.seat');if(!el)return;const p=G.players[+el.dataset.i],K=PROF[p.shown],tip=$('#tip');
- const R=PROF[p.real];const desc=p.isHero?'나':p.shown==='unknown'&&G.phase==='done'?`처음 보는 플레이어 → 실제 ${R.name}. ${R.desc}`:K.desc+(p.shown!=='unknown'?` (VPIP ${pc(K.vpip)} · PFR ${pc(K.pfr)})`:'');
+ const R=PROF[p.real];const desc=p.isHero?'나':p.shown==='unknown'&&revealOK()?`처음 보는 플레이어 → 실제 ${R.name}. ${R.desc}`:K.desc+(p.shown!=='unknown'?` (VPIP ${pc(K.vpip)} · PFR ${pc(K.pfr)})`:'');
  tip.innerHTML=`<b>${p.name}</b> · ${posOf(p.i)} · ${both(p.stack)}<p>${p.isHero?'내 자리입니다.':K.name+': '+desc}</p>`;tip.hidden=false;clearTimeout(tipT);tipT=setTimeout(()=>tip.hidden=true,4000)});
 $('#tip').onclick=()=>$('#tip').hidden=true;
 renderStat();newScenario();

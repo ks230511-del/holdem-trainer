@@ -2,7 +2,7 @@
 
 랜덤 테이블(2~10인, 블라인드·스택·상대 성향)에서 AI 상대와 한 핸드를 플레이하고, 결정마다 승률·팟 오즈 기반 피드백과 AI 코치 대화를 제공하는 웹 앱입니다.
 
-- `public/index.html`: 게임 페이지 (파일 하나로 동작)
+- `public/index.html`: 게임 페이지 (파일 하나로 동작). 랜덤 상황 모드와 9인 토너먼트 모드
 - `src/worker.js`: Cloudflare Worker. 입장 코드가 있는 사람만 게임에 들어오게 하고, AI 코치 요청을 운영자의 Anthropic API 키로 대신 보냅니다. API 키는 브라우저로 전달되지 않습니다.
 
 ## 배포 (Cloudflare Workers, 무료 플랜으로 충분)
