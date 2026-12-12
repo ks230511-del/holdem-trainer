@@ -1,0 +1,9 @@
+{
+  "name": "holdem-trainer",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }]
+  // 하루 사용량 제한을 쓰려면 KV 네임스페이스를 만들고 아래 주석을 풀어 id를 넣으세요.
+  // ,"kv_namespaces": [{ "binding": "USAGE", "id": "여기에_KV_ID" }]
+}
