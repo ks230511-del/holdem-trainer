@@ -125,7 +125,7 @@ export default {
     if (!name) return url.pathname === '/api/coach' ? json({ error: '다시 로그인해 주세요.' }, 401) : loginPage();
     if (url.pathname === '/api/coach' && req.method === 'POST') return coach(req, env, code);
     if (url.pathname !== '/') return new Response('Not found', { status: 404 });
-    const inject = `<script>window.HOLDEM_COACH='/api/coach';window.HOLDEM_USER=${JSON.stringify(name).replace(/</g, '\\u003c')};</script>`;
+    const inject = `<script>window.HOLDEM_COACH='/api/coach';window.HOLDEM_USER=${JSON.stringify(name).replace(/</g, '\\u003c')};window.HOLDEM_OWNERKEY=${env.ANTHROPIC_API_KEY ? 'true' : 'false'};</script>`;
     return html(GAME.replace('<!--HOLDEM-SERVER-->', inject));
   },
 };
