@@ -141,6 +141,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .talk textarea{flex:1;min-height:64px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 10px;resize:vertical}
 .talk textarea:focus-visible{outline:3px solid var(--brass)}
 .note{max-width:1320px;margin:0 auto;padding:0 max(4vw,14px) 30px;font-size:13px;color:var(--mute)}
+.fbph{display:none}
+@media(min-width:1280px){
+ .wrap,.top,.tbar,.note{max-width:1800px}
+ .wrap{grid-template-columns:290px minmax(0,1fr) minmax(360px,420px);grid-template-areas:"side tbl fb" "side pnl fb";grid-template-rows:auto 1fr}
+ .wrap>section{display:contents}
+ .tblwrap{grid-area:tbl}#panel{grid-area:pnl;align-self:start}.side{grid-area:side}
+ .fbph{display:block;grid-area:fb;position:sticky;top:12px}
+ body.fb .fbph{display:none}
+ body.fb #panel{grid-area:fb;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;margin-top:0}
+}
 @media(max-width:1020px){.wrap{grid-template-columns:minmax(0,1fr)}.side{position:static;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
 @media(max-width:640px){:root{--sw:72px;--mc:16px;--bc:30px}
  .tblwrap{padding:46px 40px 58px}.tbl{aspect-ratio:.7}
@@ -179,6 +189,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="panel" id="panel" aria-live="polite"></div>
   <div class="tip" id="tip" hidden role="status"></div>
  </section>
+ <aside class="box fbph" id="fbph"><h2>피드백</h2><p class="score">핸드가 끝나면 여기에 결정별 피드백이 표시됩니다.</p></aside>
  <aside class="side">
   <div class="box"><h2>테이블 정보</h2><div id="info"></div></div>
   <div class="box"><h2>액션 기록</h2><ol id="log"></ol></div>
@@ -797,10 +808,12 @@ function renderBrief(){
  $('#panel').innerHTML=`<div class="brief"><h2>${T?`${T.cfg.n}인 토너먼트 시작 · 시작 칩 ${fmt(T.cfg.start)}`:G.n===2?'헤즈업 (파이널 2인)':G.n+'인 테이블'} ${T?'':'상황'}</h2>${T?`<p>블라인드는 ${T.cfg.hpl}핸드마다 오르고, 상위 ${payOf(T.cfg.n).length}명이 상금권입니다. 리바인은 전체 ${T.cfg.rebuyMax}회${T.cfg.regLevel<99?`, 레벨 ${T.cfg.regLevel}까지`:''} 가능하고 리바인 칩은 ${fmt(T.cfg.rebuy)}입니다.</p>`:''}
   <p>블라인드 <b>${fmt(G.sb)}/${fmt(G.bb)}</b>${G.ante?`, BB 앤티 ${fmt(G.ante)}`:''}. 내 자리는 <b>${pos}</b>, 스택은 <b>${both(me.stack)}</b>입니다.</p>
   <div class="chips">${Object.entries(kinds).map(([k,v])=>`<span class="chip"><span class="tg t-${k}">${PROF[k].short}</span> ${v}명</span>`).join('')}</div>
-  <p class="status">상대 성향과 스택을 확인한 뒤 시작하세요. 상대 설명은 ${innerWidth>1020?'오른쪽':'아래'} 테이블 정보에 있습니다.</p>
+  <p class="status">상대 성향과 스택을 확인한 뒤 시작하세요. 상대 설명은 ${innerWidth>=1280?'왼쪽':innerWidth>1020?'오른쪽':'아래'} 테이블 정보에 있습니다.</p>
   <button class="btn pri" id="go" style="margin-top:8px">카드 받기</button></div>`;
  $('#go').onclick=()=>{if(innerWidth<=640)$('.tblwrap').scrollIntoView({block:'start',behavior:'smooth'});$('#panel').innerHTML='<div class="status live">카드를 나눠주는 중…</div>';playHand()};
 }
+// ---------- 3-column layout: feedback goes to the right column on wide screens ----------
+new MutationObserver(()=>document.body.classList.toggle('fb',!!$('#panel #topnx'))).observe($('#panel'),{childList:true});
 // ---------- tournament ----------
 const TLV=[[50,100,0],[75,150,0],[100,200,0],[150,300,300],[200,400,400],[300,600,600],[400,800,800],[500,1000,1000],[700,1400,1400],[1000,2000,2000],[1500,3000,3000],[2000,4000,4000],[3000,6000,6000],[5000,10000,10000],[8000,16000,16000],[12000,24000,24000]];
 const T_START=10000,TYPES=['maniac','nit','tag','station','unknown'],TCFG_KEY='holdem-tcfg-v1';
