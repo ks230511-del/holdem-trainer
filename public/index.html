@@ -125,6 +125,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ef{font-size:12.5px;color:var(--mute);margin:-2px 0 0 0;padding-left:2px}
 .rsn{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rsn button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;font-size:14px}
 .rsn button.on{background:var(--brass);color:#1d1606;border-color:var(--brass)}.rsn .ans{flex-basis:100%;margin:6px 0 0;padding:9px 12px;border-radius:10px;background:rgba(127,127,127,.13);font-size:15px}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.cfg label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.cfg select{min-height:44px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
+.cfr{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)}.cfr .cfn{flex:1;font-size:15px}
+.stp{display:flex;align-items:center;gap:10px}.stp button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;font-size:20px}.stp b{min-width:1.5em;text-align:center;font-variant-numeric:tabular-nums}
 .tbar{max-width:1320px;margin:6px auto 0;padding:8px max(4vw,14px);display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute)}.tbar[hidden]{display:none}.tbar b{color:var(--brass)}
 .talk{margin-top:10px}
 .keybox{background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}.keybox summary{cursor:pointer;font-weight:600;min-height:28px}
@@ -598,6 +602,12 @@ function grade(d,j){
  let sc=j.g==='좋음'?lo+(hi-lo)*t:j.g==='무난'?55:hi-(hi-lo)*t;
  if(j.g==='좋음'&&d.act.type==='fold')sc=Math.min(sc,85);
  sc=Math.round(sc);return{...j,base:j.g,score:sc,g:LV.find(l=>sc>=l[0])[1]}}
+function revealHTML(){const P=G.players;
+const rv=P.map(p=>{const K=PROF[p.real];const who=p.isHero?'나':p.shown==='unknown'?(revealOK()?`${p.name} · 처음 보는 플레이어 → 실제 <b>${K.name}</b>`:`${p.name} · 처음 보는 플레이어 (토너먼트 끝나면 공개)`):`${p.name} · ${K.name}`;
+  const hv=G.board.length>=3?HN[catOf(evalHand([...p.cards,...G.board]))]:'';
+  const r=p.stack-p.start;
+  return`<div class="rv"><div class="cards">${p.cards.map(c=>cardHTML(c,p.folded?'dim':'')).join('')}</div><div class="who">${who}<br><span class="score">${p.folded?'폴드':hv}${r?` · <span class="${r>0?'pos-up':'pos-dn'}">${r>0?'+':''}${bbs(r)}</span>`:''}</span></div></div>`}).join('');
+ return`<div class="reveal">${rv}</div>`}
 function renderFeedback(){
  const hero=G.players[0],net=hero.stack-hero.start,P=G.players;
  const js=G.decisions.map(d=>({d,j:grade(d,judge(d))}));
@@ -606,10 +616,7 @@ function renderFeedback(){
  try{const s=JSON.parse(localStorage.getItem('holdem-trainer-v1')||'{"h":0,"s":0,"n":0,"net":0}');s.h++;if(score!=null){s.s+=score;s.n++}s.net+=net/G.bb;localStorage.setItem('holdem-trainer-v1',JSON.stringify(s))}catch(e){}
  renderStat();if(T){tAfterHand(score);renderInfo()}
  const showC=P.filter(p=>!p.folded).length>1;
- const rv=P.map(p=>{const K=PROF[p.real];const who=p.isHero?'나':p.shown==='unknown'?(revealOK()?`${p.name} · 처음 보는 플레이어 → 실제 <b>${K.name}</b>`:`${p.name} · 처음 보는 플레이어 (토너먼트 끝나면 공개)`):`${p.name} · ${K.name}`;
-  const hv=G.board.length>=3?HN[catOf(evalHand([...p.cards,...G.board]))]:'';
-  const r=p.stack-p.start;
-  return`<div class="rv"><div class="cards">${p.cards.map(c=>cardHTML(c,p.folded?'dim':'')).join('')}</div><div class="who">${who}<br><span class="score">${p.folded?'폴드':hv}${r?` · <span class="${r>0?'pos-up':'pos-dn'}">${r>0?'+':''}${bbs(r)}</span>`:''}</span></div></div>`}).join('');
+
  $('#panel').innerHTML=`<div class="res"><span class="big ${net>0?'pos-up':net<0?'pos-dn':''}">${net>0?'+':''}${bbs(net)}</span>
   <span>${net>0?'이번 핸드를 이겼습니다':net<0?'이번 핸드에서 잃었습니다':'본전입니다'}${showC?'':' (쇼다운 없이 종료)'}</span>
   ${score!=null?`<span class="score">결정 점수 <b>${score}</b>/100 · ${cnt.map(([k,v])=>`${k} ${v}`).join(' · ')}</span>`:''}</div>
@@ -619,9 +626,9 @@ function renderFeedback(){
    <p>내 선택: <b>${actTxt(d.act,d)}</b></p><p>${j.msg}</p>${j.better?`<p class="better">더 나은 선택: ${j.better}</p>`:''}${detailHTML(d)}${reasonHTML(d,i)}
    ${j.tips.length?`<ul class="tips">${j.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${talkHTML(i,'왜 이렇게 플레이했는지 코치와 이야기하기')}</div>`).join(''):'<p class="dec">이번 핸드에서는 내가 결정할 상황이 없었습니다.</p>'}
   ${talkHTML(-1,'핸드 전체에 대해 코치에게 묻기')}
-  <h2 style="margin-top:12px">모든 핸드 공개</h2><div class="reveal">${rv}</div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${T?tFootHTML(score):`<button class="btn gold" id="nx">다음 상황</button>`}</div>`;
- const nx=$('#nx');if(nx)nx.onclick=T?(T.over?startTournament:nextTHand):newScenario;
+  <h2 style="margin-top:12px">모든 핸드 공개</h2>${revealHTML()}
+  <div id="foot" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${T?tFootHTML():`<button class="btn gold" id="nx">다음 상황</button>`}</div>`;
+ bindFoot();
  G.js=js;G.talks={};bindTalks();bindKey();
  document.querySelectorAll('.rsn').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=G.js[+el.dataset.i].d,a=el.querySelector('.ans');
   el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));a.textContent=answer(d,b.dataset.r)||'이 상황에서는 판단할 정보가 부족합니다.';a.hidden=false}));
@@ -787,7 +794,7 @@ function renderBrief(){
  const me=G.players[0],pos=posOf(0);
  const kinds=G.players.slice(1).reduce((m,p)=>(m[p.shown]=(m[p.shown]||0)+1,m),{});
  $('#log').innerHTML='';
- $('#panel').innerHTML=`<div class="brief"><h2>${T?`${T_N}인 토너먼트 시작 · 시작 칩 ${fmt(T_START)}`:G.n===2?'헤즈업 (파이널 2인)':G.n+'인 테이블'} ${T?'':'상황'}</h2>${T?`<p>블라인드는 ${T_HANDS}핸드마다 오르고, 상위 ${PAY.length}명이 상금권입니다. 내가 탈락하거나 우승하면 끝납니다.</p>`:''}
+ $('#panel').innerHTML=`<div class="brief"><h2>${T?`${T.cfg.n}인 토너먼트 시작 · 시작 칩 ${fmt(T_START)}`:G.n===2?'헤즈업 (파이널 2인)':G.n+'인 테이블'} ${T?'':'상황'}</h2>${T?`<p>블라인드는 ${T.cfg.hpl}핸드마다 오르고, 상위 ${payOf(T.cfg.n).length}명이 상금권입니다. 리바인은 전체 ${T.cfg.rebuyMax}회${T.cfg.regLevel<99?`, 레벨 ${T.cfg.regLevel}까지`:''} 가능합니다.</p>`:''}
   <p>블라인드 <b>${fmt(G.sb)}/${fmt(G.bb)}</b>${G.ante?`, BB 앤티 ${fmt(G.ante)}`:''}. 내 자리는 <b>${pos}</b>, 스택은 <b>${both(me.stack)}</b>입니다.</p>
   <div class="chips">${Object.entries(kinds).map(([k,v])=>`<span class="chip"><span class="tg t-${k}">${PROF[k].short}</span> ${v}명</span>`).join('')}</div>
   <p class="status">상대 성향과 스택을 확인한 뒤 시작하세요. 상대 설명은 ${innerWidth>1020?'오른쪽':'아래'} 테이블 정보에 있습니다.</p>
@@ -795,62 +802,102 @@ function renderBrief(){
  $('#go').onclick=()=>{if(innerWidth<=640)$('.tblwrap').scrollIntoView({block:'start',behavior:'smooth'});$('#panel').innerHTML='<div class="status live">카드를 나눠주는 중…</div>';playHand()};
 }
 // ---------- tournament ----------
-const TLV=[[50,100,0],[75,150,0],[100,200,0],[150,300,300],[200,400,400],[300,600,600],[400,800,800],[500,1000,1000],[700,1400,1400],[1000,2000,2000],[1500,3000,3000],[2000,4000,4000],[3000,6000,6000],[5000,10000,10000]];
-const T_HANDS=6,T_START=10000,T_N=9,PAY=[50,30,20];
+const TLV=[[50,100,0],[75,150,0],[100,200,0],[150,300,300],[200,400,400],[300,600,600],[400,800,800],[500,1000,1000],[700,1400,1400],[1000,2000,2000],[1500,3000,3000],[2000,4000,4000],[3000,6000,6000],[5000,10000,10000],[8000,16000,16000],[12000,24000,24000]];
+const T_START=10000,TYPES=['maniac','nit','tag','station','unknown'],TCFG_KEY='holdem-tcfg-v1';
+const payOf=n=>n>=6?[50,30,20]:n>=4?[65,35]:[100];
+function loadCfg(){let c={n:9,counts:{maniac:0,nit:0,tag:0,station:0,unknown:0},rebuyMax:20,regLevel:8,hpl:6};try{Object.assign(c,JSON.parse(localStorage.getItem(TCFG_KEY)||'{}'))}catch(e){}return c}
+function randType(){return wpick([['maniac',.2],['nit',.22],['tag',.24],['station',.2],['unknown',.16]])}
+function mkPlayer(name,shown){const real=shown==='unknown'?pick(['maniac','nit','tag','station']):shown;return{id:Math.random().toString(36).slice(2),name,isHero:false,real,shown,stack:T_START}}
+function freshName(){const used=new Set([...T.field,...T.out].map(p=>p.name));const free=NAMES.filter(n=>!used.has(n));return free.length?pick(free):'플레이어'+(++T.nameSeq)}
 function startTournament(){
- document.body.classList.remove('acting');
- const names=NAMES.slice().sort(()=>Math.random()-.5),field=[];
- for(let i=0;i<T_N;i++){let real='tag',shown='tag';
-  if(i>0){shown=wpick([['maniac',.2],['nit',.22],['tag',.24],['station',.2],['unknown',.16]]);real=shown==='unknown'?pick(['maniac','nit','tag','station']):shown}
-  field.push({id:i,name:i===0?'나':names[i],isHero:i===0,real,shown,stack:T_START})}
- T={field,hand:0,level:0,btn:field[rand(T_N)].id,places:{},scores:[],over:false,first:true,log:[]};
- nextTHand();
+ document.body.classList.remove('acting');T=null;renderTBar();
+ const c=loadCfg();
+ const row=k=>`<div class="cfr"><span class="tg t-${k}">${PROF[k].short}</span><span class="cfn">${PROF[k].name}</span><span class="stp"><button type="button" data-k="${k}" data-d="-1" aria-label="${PROF[k].name} 줄이기">−</button><b id="c-${k}">${c.counts[k]||0}</b><button type="button" data-k="${k}" data-d="1" aria-label="${PROF[k].name} 늘리기">+</button></span></div>`;
+ $('#panel').innerHTML=`<div class="brief"><h2>토너먼트 설정</h2>
+ <div class="cfg"><label>인원 (나 포함)<select id="cf-n">${[2,3,4,5,6,7,8,9,10].map(n=>`<option ${n===c.n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>레벨당 핸드 수<select id="cf-h">${[4,6,8,10,15].map(n=>`<option ${n===c.hpl?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>리바인 한도 (전체)<select id="cf-r">${[0,5,10,20,30,50].map(n=>`<option ${n===c.rebuyMax?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>리바인 가능 기간<select id="cf-l">${[2,4,6,8,10,99].map(n=>`<option value="${n}" ${n===c.regLevel?'selected':''}>${n===99?'끝까지':'레벨 '+n+'까지'}</option>`).join('')}</select></label></div>
+ <h2 style="margin-top:14px">상대 성향 구성</h2><div id="cf-types">${TYPES.map(row).join('')}</div>
+ <p class="status" id="cf-left"></p>
+ <p class="score">탈락자가 생기면 랜덤으로 같은 사람이 리바인하거나 새 플레이어가 그 자리에 앉습니다. 나도 탈락하면 리바인할지 고를 수 있습니다. 모든 리바인은 전체 한도에 포함됩니다.</p>
+ <button class="btn pri" id="cf-go" style="margin-top:8px">토너먼트 시작</button></div>`;
+ const upd=()=>{c.n=+$('#cf-n').value;let sum=TYPES.reduce((a,k)=>a+(c.counts[k]||0),0);
+  while(sum>c.n-1){const k=TYPES.slice().reverse().find(k=>c.counts[k]>0);c.counts[k]--;sum--}
+  TYPES.forEach(k=>$('#c-'+k).textContent=c.counts[k]||0);
+  $('#cf-left').textContent=`상대 ${c.n-1}명 중 ${sum}명 지정${c.n-1-sum?`, 나머지 ${c.n-1-sum}명은 랜덤`:''}`};
+ $('#cf-types').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,sum=TYPES.reduce((a,t)=>a+(c.counts[t]||0),0);
+  const v=(c.counts[k]||0)+(+b.dataset.d);if(v<0||(+b.dataset.d>0&&sum>=c.n-1))return;c.counts[k]=v;upd()});
+ $('#cf-n').onchange=upd;upd();
+ $('#cf-go').onclick=()=>{c.hpl=+$('#cf-h').value;c.rebuyMax=+$('#cf-r').value;c.regLevel=+$('#cf-l').value;
+  try{localStorage.setItem(TCFG_KEY,JSON.stringify(c))}catch(e){}beginTournament(c)};
+}
+function beginTournament(c){
+ const types=[];TYPES.forEach(k=>{for(let i=0;i<(c.counts[k]||0);i++)types.push(k)});
+ while(types.length<c.n-1)types.push(randType());types.sort(()=>Math.random()-.5);
+ T={cfg:c,field:[],out:[],hand:0,level:0,btn:0,places:{},scores:[],over:false,first:true,rebuys:0,entries:c.n,nameSeq:0,notes:[],heroBust:false};
+ T.field.push({id:'hero',name:'나',isHero:true,real:'tag',shown:'tag',stack:T_START});
+ types.forEach(k=>T.field.push(mkPlayer(freshName(),k)));
+ T.btn=rand(c.n);nextTHand();
 }
 function alive(){return T.field.filter(p=>p.stack>0)}
+const canEnter=()=>T.rebuys<T.cfg.rebuyMax&&T.level+1<=T.cfg.regLevel;
+function fillSeats(){
+ T.notes=[];
+ T.field.forEach((p,si)=>{
+  if(p.isHero||p.stack>0||!canEnter()||alive().length<2||Math.random()>.45)return;
+  const back=T.out.filter(o=>!T.field.includes(o));
+  let np;
+  if(back.length&&Math.random()<.55){np=pick(back);T.out=T.out.filter(o=>o!==np);delete T.places[np.id];np.stack=T_START;T.notes.push(`${np.name} 님이 리바인해서 돌아왔습니다`)}
+  else{np=mkPlayer(freshName(),randType());T.notes.push(`새 플레이어 ${np.name} 님이 앉았습니다`)}
+  T.field[si]=np;T.rebuys++;T.entries++;
+ });
+}
 function nextTHand(){
  if(!T||T.over)return;
- const al=alive();
- // move button to next alive player clockwise (skip on first hand)
- if(!T.first){const ord=T.field;let k=ord.findIndex(p=>p.id===T.btn);for(let j=1;j<=ord.length;j++){const q=ord[(k+j)%ord.length];if(q.stack>0){T.btn=q.id;break}}}
- else if(!al.some(p=>p.id===T.btn))T.btn=al[0].id;
- T.level=Math.min(TLV.length-1,Math.floor(T.hand/T_HANDS));T.hand++;
- const [sb,bb,ante]=TLV[T.level];
- // seat order starting from hero
+ if(!T.first){fillSeats();const f=T.field;for(let j=1;j<=f.length;j++){const k=(T.btn+j)%f.length;if(f[k].stack>0){T.btn=k;break}}}
+ if(T.field[T.btn].stack<=0)T.btn=T.field.findIndex(p=>p.stack>0);
+ T.level=Math.min(TLV.length-1,Math.floor(T.hand/T.cfg.hpl));T.hand++;
+ const [sb,bb,ante]=TLV[T.level],al=alive();
  const hi=al.findIndex(p=>p.isHero),players=al.slice(hi).concat(al.slice(0,hi));
  players.forEach((p,i)=>Object.assign(p,{i,start:p.stack,cards:[],bet:0,total:0,folded:false,allIn:false,acted:false,pfAct:'none',pf3b:false,aggPost:false,last:'',win:0,val:0}));
- const n=players.length;
- G={n,sb,bb,ante,step:Math.max(1,bb/10),players,dealer:players.findIndex(p=>p.id===T.btn),board:[],street:'brief',curBet:0,minRaise:bb,pfRaises:0,agg:null,log:[],decisions:[],phase:'brief',token:Math.random(),turn:-1,heroOut:false};
- renderTBar();render();
+ G={n:players.length,sb,bb,ante,step:Math.max(1,bb/10),players,dealer:players.indexOf(T.field[T.btn]),board:[],street:'brief',curBet:0,minRaise:bb,pfRaises:0,agg:null,log:[],decisions:[],phase:'brief',token:Math.random(),turn:-1,heroOut:false};
+ T.notes.forEach(t=>G.log.push({t:'· '+t}));
+ renderTBar();render();renderLog();
  if(T.first){T.first=false;renderBrief();return}
- $('#log').innerHTML='';$('#panel').innerHTML='<div class="status live">카드를 나눠주는 중…</div>';
+ $('#panel').innerHTML=`<div class="status live">${T.notes.length?T.notes.join(' · ')+'. ':''}카드를 나눠주는 중…</div>`;
  if(innerWidth<=640)$('.tblwrap').scrollIntoView({block:'start',behavior:'smooth'});
  playHand();
 }
 function tAfterHand(score){
  if(!T)return;
  if(score!=null)T.scores.push(score);
- const busted=G.players.filter(p=>p.stack<=0&&!(p.id in T.places)).sort((a,b)=>a.start-b.start);
- let left=alive().length;
- busted.sort((a,b)=>b.start-a.start).forEach((p,k)=>{T.places[p.id]=left+1+k});
+ const left=alive().length;
+ G.players.filter(p=>p.stack<=0&&!(p.id in T.places)).sort((a,b)=>b.start-a.start).forEach((p,k)=>{T.places[p.id]=left+1+k;if(!p.isHero)T.out.push(p)});
  const hero=T.field[0];
- if(hero.stack<=0||left===1){if(left===1)T.places[alive()[0].id]=1;T.over=true}
+ if(left<=1){if(left===1)T.places[alive()[0].id]=1;T.over=true;T.heroBust=false}
+ else if(hero.stack<=0){if(canEnter())T.heroBust=true;else T.over=true}
  renderTBar();
 }
+function heroRebuy(){T.field[0].stack=T_START;delete T.places.hero;T.rebuys++;T.entries++;T.heroBust=false;T.notes=[];nextTHand()}
+function heroQuit(){T.heroBust=false;T.over=true;renderTBar();renderFeedbackFoot()}
 function tRank(){const al=alive().slice().sort((a,b)=>b.stack-a.stack);return al.findIndex(p=>p.isHero)+1}
 function renderTBar(){
  const el=$('#tbar');if(!el)return;
- if(!T){el.hidden=true;return}
- el.hidden=false;const [sb,bb,ante]=TLV[T.level],al=alive(),avg=al.reduce((s,p)=>s+p.stack,0)/al.length;
- const toNext=T_HANDS-((T.hand-1)%T_HANDS)-1;
- el.innerHTML=`<b>토너먼트</b><span>레벨 ${T.level+1} · ${fmt(sb)}/${fmt(bb)}${ante?` · 앤티 ${fmt(ante)}`:''}</span><span>${T.over?'종료':toNext?`다음 레벨까지 ${toNext}핸드`:'이번 핸드 후 레벨 상승'}</span><span>남은 인원 ${al.length}/${T_N}</span>${T.field[0].stack>0?`<span>내 순위 ${tRank()}위 · ${Math.round(T.field[0].stack/bb*10)/10}BB (평균 ${Math.round(avg/bb)}BB)</span>`:''}<span>상금권 ${PAY.length}위까지</span>`;
+ if(!T||!T.field.length){el.hidden=true;return}
+ el.hidden=false;const [sb,bb,ante]=TLV[T.level],al=alive(),avg=al.reduce((s,p)=>s+p.stack,0)/Math.max(1,al.length),hpl=T.cfg.hpl;
+ const toNext=hpl-((T.hand-1)%hpl)-1;
+ el.innerHTML=`<b>토너먼트</b><span>레벨 ${T.level+1} · ${fmt(sb)}/${fmt(bb)}${ante?` · 앤티 ${fmt(ante)}`:''}</span><span>${T.over?'종료':toNext?`다음 레벨까지 ${toNext}핸드`:'이번 핸드 후 레벨 상승'}</span><span>남은 인원 ${al.length}명 · 총 엔트리 ${T.entries}</span><span>리바인 ${T.rebuys}/${T.cfg.rebuyMax}${canEnter()?'':' (마감)'}</span>${T.field[0].stack>0?`<span>내 순위 ${tRank()}위 · ${Math.round(T.field[0].stack/bb*10)/10}BB (평균 ${Math.round(avg/bb)}BB)</span>`:''}<span>상금권 ${payOf(T.cfg.n).length}위까지</span>`;
 }
 function tFootHTML(){
+ if(T.heroBust)return`<div style="flex-basis:100%"><p><b>칩을 모두 잃었습니다.</b> 리바인하면 ${fmt(T_START)}칩으로 다시 참가합니다. (전체 리바인 ${T.rebuys}/${T.cfg.rebuyMax})</p></div><button class="btn pri" id="rb">리바인</button><button class="btn" id="qt">여기서 끝내기</button>`;
  if(!T.over)return`<button class="btn gold" id="nx">다음 핸드</button><span class="score" style="align-self:center">핸드 #${T.hand} · 남은 인원 ${alive().length}명</span>`;
- const place=T.places[0]||1,avg=T.scores.length?Math.round(T.scores.reduce((a,b)=>a+b,0)/T.scores.length):null;
- const pay=PAY[place-1];
- return`<div style="flex-basis:100%"><div class="res" style="margin:6px 0"><span class="big ${place<=PAY.length?'pos-up':''}">${place}위</span><span>${place===1?'우승했습니다!':pay?'상금권 입상입니다.':'탈락했습니다.'}${pay?` (상금 ${pay}%)`:''} · ${T.hand}핸드 · 평균 결정 점수 ${avg??'-'}점</span></div>
- <p class="score">처음 보는 플레이어들의 실제 성향이 위 공개 목록에 표시됩니다.</p></div><button class="btn gold" id="nx">새 토너먼트</button>`;
+ const place=T.places.hero||1,pays=payOf(T.cfg.n),avg=T.scores.length?Math.round(T.scores.reduce((a,b)=>a+b,0)/T.scores.length):null,pay=pays[place-1];
+ return`<div style="flex-basis:100%"><div class="res" style="margin:6px 0"><span class="big ${pay?'pos-up':''}">${place}위</span><span>${place===1?'우승':pay?'상금권 입상':'탈락'}${pay?` (상금 ${pay}%)`:''} · 총 엔트리 ${T.entries} · ${T.hand}핸드 · 평균 결정 점수 ${avg??'-'}점</span></div>
+ <p class="score">처음 보는 플레이어들의 실제 성향이 위 공개 목록과 테이블 정보에 표시됩니다.</p></div><button class="btn gold" id="nx">새 토너먼트</button>`;
 }
+function bindFoot(){const nx=$('#nx');if(nx)nx.onclick=T?(T.over?startTournament:nextTHand):newScenario;const rb=$('#rb');if(rb)rb.onclick=heroRebuy;const qt=$('#qt');if(qt)qt.onclick=heroQuit}
+function renderFeedbackFoot(){const f=$('#foot');if(f){f.innerHTML=tFootHTML();bindFoot();renderInfo();const rv=$('.reveal');if(rv)rv.outerHTML=revealHTML()}}
 function renderStat(){try{const s=JSON.parse(localStorage.getItem('holdem-trainer-v1'));if(s&&s.h)$('#stat').innerHTML=`누적 ${s.h}핸드 · 평균 점수 ${s.n?Math.round(s.s/s.n):'-'} · 손익 ${s.net>=0?'+':''}${Math.round(s.net*10)/10}BB`}catch(e){}}
 let quitArm=0;
 function guard(fn,btn){return()=>{if(T&&!T.over){if(Date.now()-quitArm>3000){quitArm=Date.now();const o=btn.textContent;btn.textContent='진행 중인 토너먼트를 그만둘까요? 한 번 더 누르세요';setTimeout(()=>btn.textContent=o,3000);return}}quitArm=0;fn()}}
