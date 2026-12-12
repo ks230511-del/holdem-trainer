@@ -116,6 +116,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 #log{list-style:none;margin:0;padding:0;font-size:14px;max-height:340px;overflow:auto}
 #log li{padding:2px 0}
 #log li.st{color:var(--brass);font-weight:700;margin-top:6px}
+.ana{margin:8px 0 4px;display:grid;gap:10px}.an{font-size:14px;line-height:1.5}
+.rbar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0 4px;background:rgba(127,127,127,.2)}.rbar span{display:block;height:100%}
+.rleg{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--mute);font-size:13px}.rleg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.evr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.5em;align-items:center;gap:8px;margin-top:5px}.evr .el{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evr .eb{height:10px;background:rgba(127,127,127,.15);border-radius:5px;overflow:hidden}.evr .eb i{display:block;height:100%}
+.evr .ev{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.evr.best .el,.evr.best .ev{font-weight:700}.evr.mine .el{color:var(--brass)}
+.ef{font-size:12.5px;color:var(--mute);margin:-2px 0 0 0;padding-left:2px}
+.rsn{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rsn button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;font-size:14px}
+.rsn button.on{background:var(--brass);color:#1d1606;border-color:var(--brass)}.rsn .ans{flex-basis:100%;margin:6px 0 0;padding:9px 12px;border-radius:10px;background:rgba(127,127,127,.13);font-size:15px}
 .talk{margin-top:10px}
 .keybox{background:rgba(127,127,127,.1);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}.keybox summary{cursor:pointer;font-weight:600;min-height:28px}
 .keybox p{margin:6px 0;color:var(--mute)}.keybox a{color:var(--brass)}.keybox form{display:flex;flex-wrap:wrap;gap:8px}
@@ -398,8 +407,48 @@ function heroCtx(p){
   d.eq=equity(p.cards,G.board,R,1500);d.nOpp=vs.length;
  }else d.nOpp=opps.length;
  if(d.eq==null&&!d.unopened)d.eq=equity(p.cards,G.board,opps.map(()=>({range:1})),800);
+ d.heroBet=p.bet;d.draw=drawInfo(p.cards,G.board);
+ if(d.unopened){
+  const start=G.n===2?G.dealer:(G.dealer+3)%G.n,k=(p.i-start+G.n)%G.n;let s=1;
+  for(let j=1;j<=G.n-1-k;j++){const o=P[(p.i+j)%G.n];if(o.folded)continue;const K=shownK(o);s*=1-Math.min(.9,K.vpip*.75)}
+  d.steal=s;
+ }else{
+  const spec=o=>{const K=shownK(o);const r=o.pfAct==='raise'?(o.pf3b?K.pfr*.4:K.pfr):o.pfAct==='call'?K.vpip:1;return{range:Math.max(.025,r),narrow:o.aggPost&&o.shown!=='maniac',bluff:K.bluff}};
+  const pool=vs.length?vs:opps;
+  const main=G.agg&&G.agg!==p&&!G.agg.folded?G.agg:pool.slice().sort((a,b)=>spec(a).range-spec(b).range)[0];
+  if(main){d.rr=rangeRead(p.cards,G.board,spec(main),500);d.rrName=main.name;d.rrShown=main.shown}
+  d.oppKeys=pool.map(o=>({k:o.shown,strong:o.pfAct==='raise'||o.aggPost}));
+  d.evs=evList(d);
+ }
  return d;
 }
+const FOLDB={maniac:.25,nit:.55,tag:.45,station:.15,unknown:.38};
+function drawInfo(hole,board){
+ if(board.length<3||board.length>=5)return null;
+ const used=new Set([...hole,...board]),cc=catOf(evalHand([...hole,...board]));let strong=0,impr=0,n=0;
+ for(let c=0;c<52;c++){if(used.has(c))continue;n++;const vc=catOf(evalHand([...hole,...board,c])),bc=catOf(evalHand([...board,c]));
+  if(cc<4&&vc>=4&&vc>bc)strong++;else if(vc>cc&&vc>bc)impr++}
+ return{strong,impr,n,cat:cc}}
+function rangeRead(hole,board,spec,iters){
+ const used=new Uint8Array(52);hole.forEach(c=>used[c]=1);board.forEach(c=>used[c]=1);
+ const post=board.length>=3,me=post?evalHand([...hole,...board]):0,bc=post?catOf(evalHand(board)):0,mh=pctOf(hole);
+ let a=0,t=0,dr=0,air=0,n=0;const lim=Math.max(8,Math.round(spec.range*1326));
+ for(let it=0;it<iters*4&&n<iters;it++){const c=SORTED[rand(lim)];if(used[c[0]]||used[c[1]])continue;
+  if(spec.narrow&&post&&catOf(evalHand([c[0],c[1],...board]))<=bc&&Math.random()>spec.bluff)continue;n++;
+  if(!post){const ph=pctOf(c);if(ph<mh-.0005)a++;else if(ph<=mh+.0005)t++;else air++;continue}
+  const v=evalHand([c[0],c[1],...board]);if(v>me)a++;else if(v===me)t++;else{const di=board.length<5?drawInfo([c[0],c[1]],board):null;if(di&&di.strong>=8)dr++;else air++}}
+ n=Math.max(1,n);return{ahead:a/n,tie:t/n,draw:dr/n,air:air/n,pre:!post}}
+function foldP(d,size){return d.oppKeys.reduce((m,o)=>m*Math.min(.85,Math.max(.03,(FOLDB[o.k]??.38)*(.6+.4*Math.min(2,size))*(o.strong?.7:1))),1)}
+function raiseEV(d,R){const pot=d.pot,toCall=d.toCall,eqC=Math.max(.05,d.eq-.12),risk=R-d.heroBet;
+ if(toCall>0){const f=foldP(d,(R-d.curBet)/(pot+toCall));return[f*pot+(1-f)*(eqC*(pot+risk+(R-d.curBet))-risk),f]}
+ const f=foldP(d,R/Math.max(1,pot));return[f*pot+(1-f)*(eqC*(pot+2*R)-R),f]}
+function evList(d){
+ const pot=d.pot,toCall=d.toCall,eq=d.eq,maxTo=d.heroBet+d.stack,out=[];
+ if(toCall>0){out.push({k:'fold',l:'폴드',v:0},{k:'call',l:'콜',v:eq*(pot+toCall)-toCall});
+  if(maxTo>d.curBet&&toCall<d.stack){let R=Math.min(maxTo,rnd(d.curBet*(d.street==='preflop'?3:2.5)));if(R>maxTo*.5)R=maxTo;const [v,f]=raiseEV(d,R);out.push({k:'raise',l:R>=maxTo?'올인':'레이즈 '+bbs(R),v,f,R})}}
+ else{out.push({k:'check',l:'체크',v:eq*pot*.9});
+  for(const fr of [.5,1]){const B=Math.min(maxTo,rnd(pot*fr));const [v,f]=raiseEV(d,B);out.push({k:'raise',l:`베팅 ${bbs(B)} (${fr===1?'팟':'½팟'})`,v,f,R:B})}}
+ return out}
 function heroTurn(p){
  const t=G.token;
  return new Promise(res=>{
@@ -430,6 +479,7 @@ function heroTurn(p){
   const upd=()=>{if(!rng)return;const v=+rng.value;rv.textContent=both(v);bR.textContent=v>=maxTo?'올인 '+bbs(v):(bet0?'베팅 ':'레이즈 ')+bbs(v)};
   if(rng){rng.oninput=upd;upd();$('#panel').querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{rng.value=b.dataset.v;upd()})}
   const done=a=>{if(t!==G.token)return;a.allIn=a.type==='raise'&&a.to>=maxTo||(a.type==='call'&&d.callAllIn);
+   if(d.evs&&a.type==='raise'){const R=Math.min(a.to,maxTo);if(!d.evs.some(e=>e.R===R)){const [v,f]=raiseEV(d,R);d.evs.push({k:'raise',l:(R>=maxTo?'올인':(bet0?'베팅 ':'레이즈 ')+bbs(R))+' (내 사이즈)',v,f,R})}d.myR=R}
    G.decisions.push({...d,act:a,pos:posOf(p.i),logN:G.log.length,cards:p.cards.slice()});document.body.classList.remove('acting');setStatus('');res(a)};
   $('#bF').onclick=()=>done({type:'fold'});
   $('#bC').onclick=()=>done({type:toCall===0?'check':'call'});
@@ -562,13 +612,15 @@ function renderFeedback(){
   ${keyHTML()}<h2>결정별 피드백</h2><div class="scale">${LV.slice().reverse().map(l=>`<span class="gr g-${l[1]}">${l[1]}</span>`).join('')}</div>
   ${js.length?js.map(({d,j},i)=>`<div class="dec"><div class="hd"><span class="gr g-${j.g}">${j.g}</span><span class="gs">${j.score}점</span><b>${i+1}. ${SN[d.street]} · ${d.pos}</b>
    <span class="sit">${d.board.length?d.board.map(cardTxt).join(' ')+' · ':''}팟 ${bbs(d.pot)}${d.toCall>0?' · 콜 '+bbs(d.toCall):''}</span></div>
-   <p>내 선택: <b>${actTxt(d.act,d)}</b></p><p>${j.msg}</p>${j.better?`<p class="better">더 나은 선택: ${j.better}</p>`:''}
+   <p>내 선택: <b>${actTxt(d.act,d)}</b></p><p>${j.msg}</p>${j.better?`<p class="better">더 나은 선택: ${j.better}</p>`:''}${detailHTML(d)}${reasonHTML(d,i)}
    ${j.tips.length?`<ul class="tips">${j.tips.map(t=>`<li>${t}</li>`).join('')}</ul>`:''}${talkHTML(i,'왜 이렇게 플레이했는지 코치와 이야기하기')}</div>`).join(''):'<p class="dec">이번 핸드에서는 내가 결정할 상황이 없었습니다.</p>'}
   ${talkHTML(-1,'핸드 전체에 대해 코치에게 묻기')}
   <h2 style="margin-top:12px">모든 핸드 공개</h2><div class="reveal">${rv}</div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn gold" id="nx">다음 상황</button></div>`;
  $('#nx').onclick=newScenario;
  G.js=js;G.talks={};bindTalks();bindKey();
+ document.querySelectorAll('.rsn').forEach(el=>el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=G.js[+el.dataset.i].d,a=el.querySelector('.ans');
+  el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));a.textContent=answer(d,b.dataset.r)||'이 상황에서는 판단할 정보가 부족합니다.';a.hidden=false}));
  if(innerWidth<=640)setTimeout(()=>$('#panel').scrollIntoView({block:'start',behavior:'smooth'}),900);
 }
 // ---------- coach chat ----------
@@ -644,6 +696,57 @@ function bindTalks(){
    btn.disabled=false};
  })}
 
+// ---------- detailed analysis ----------
+const sg=v=>(v>=0?'+':'')+bbs(v);
+function detailHTML(d){
+ let h='<div class="ana">';
+ if(d.draw){const dr=d.draw;h+=`<div class="an"><b>내 핸드</b> ${HN[dr.cat]}${dr.strong?` · 다음 카드에 스트레이트 이상이 될 확률 <b>${pc(dr.strong/dr.n)}</b> (아웃츠 ${dr.strong}장)`:''}${dr.impr?` · 핸드가 한 단계 이상 좋아질 확률 ${pc(dr.impr/dr.n)}`:''}</div>`}
+ if(d.rr){const r=d.rr,seg=[['ahead',r.ahead,r.pre?'나보다 강한 시작 핸드':'나보다 앞선 핸드','#ee5f57'],['tie',r.tie,'비슷함','#9fbdd0'],['draw',r.draw,'뒤지지만 강한 드로우','#e6a23c'],['air',r.air,r.pre?'나보다 약한 시작 핸드':'뒤진 핸드·블러프','#43c486']].filter(x=>x[1]>.005);
+  h+=`<div class="an"><b>${d.rrName} 님 (${PROF[d.rrShown].short}) 예상 범위</b><div class="rbar">${seg.map(x=>`<span style="width:${x[1]*100}%;background:${x[3]}"></span>`).join('')}</div>
+  <div class="rleg">${seg.map(x=>`<span><i style="background:${x[3]}"></i>${x[2]} ${pc(x[1])}</span>`).join('')}</div></div>`}
+ if(d.evs){const best=Math.max(...d.evs.map(e=>e.v)),mx=Math.max(...d.evs.map(e=>Math.abs(e.v)),d.bb*.5);
+  const mine=e=>d.act.type===e.k&&(e.k!=='raise'||e.R===d.myR);
+  h+=`<div class="an"><b>선택지별 예상 기대값</b> <span class="gs">(지금부터 얻을 칩의 대략적인 추정)</span>${d.evs.map(e=>`<div class="evr${e.v===best?' best':''}${mine(e)?' mine':''}"><span class="el">${e.l}${mine(e)?' · 내 선택':''}</span><span class="eb"><i style="width:${Math.abs(e.v)/mx*100}%;background:${e.v>=0?'var(--good)':'var(--bad)'}"></i></span><span class="ev">${sg(e.v)}</span></div>${e.f!=null?`<div class="ef">상대가 모두 폴드할 확률 약 ${pc(e.f)}</div>`:''}`).join('')}</div>`}
+ if(d.steal!=null)h+=`<div class="an"><b>스틸 성공률</b> 레이즈하면 뒤의 플레이어가 모두 폴드할 확률 약 <b>${pc(d.steal)}</b> (각자의 성향 기준)</div>`;
+ return h+'</div>'}
+function reasonsFor(d){const t=d.act.type;
+ if(d.unopened)return t==='fold'?[['weak','핸드가 약해서'],['pos','포지션이 나빠서'],['scary','뒤에 무서운 상대가 있어서']]:t==='raise'?[['value','좋은 핸드라서'],['steal','블라인드를 훔치려고'],['init','주도권을 잡으려고']]:t==='call'?[['cheap','싸게 플랍을 보려고'],['trap','강한 핸드를 숨기려고']]:[['free','공짜로 플랍을 보려고']];
+ if(t==='fold')return[['strong','상대가 강해 보여서'],['odds','팟 오즈가 안 맞아서'],['safe','스택을 지키려고']];
+ if(t==='call')return[['bluff','상대가 블러프 같아서'],['odds','팟 오즈가 맞아서'],['draw','드로우가 있어서'],['trap','강한 핸드를 숨기려고']];
+ if(t==='check')return[['control','팟을 키우기 싫어서'],['trap','체크레이즈·트랩하려고'],['give','핸드가 약해서 포기']];
+ return[['value','밸류를 받으려고'],['rbluff','상대를 폴드시키려고'],['semi','드로우로 세미블러프'],['protect','상대 드로우를 막으려고']]}
+function reasonHTML(d,i){return`<div class="rsn" data-i="${i}"><span class="gs">내가 이렇게 한 이유:</span> ${reasonsFor(d).map(([k,l])=>`<button type="button" data-r="${k}">${l}</button>`).join('')}<p class="ans" hidden></p></div>`}
+function answer(d,k){
+ const eq=d.eq,req=d.req,r=d.rr,dr=d.draw,K=d.rrShown?PROF[d.rrShown]:null,nm=d.rrName?d.rrName+' 님':'상대';
+ const ev=key=>d.evs&&d.evs.find(e=>e.k===key),call=ev('call'),rz=d.evs&&d.evs.filter(e=>e.k==='raise').sort((a,b)=>b.v-a.v)[0];
+ const ok=(c,a,b)=>c?'✔ '+a:'✘ '+b;
+ if(d.unopened){const h=d.pct,rec=d.openRec;
+  if(k==='weak')return ok(h>=rec,`맞습니다. 상위 ${pc(h)} 핸드는 이 자리 권장 범위(상위 ${pc(rec)}) 밖입니다.`,`상위 ${pc(h)} 핸드는 이 자리 권장 범위(상위 ${pc(rec)}) 안이라 생각보다 강합니다.`);
+  if(k==='pos')return`이 자리에서 뒤에 남은 사람 수를 반영한 권장 범위가 상위 ${pc(rec)}입니다. 내 핸드는 상위 ${pc(h)}라 ${h<rec?'포지션을 감안해도 오픈할 만했습니다.':'포지션 판단이 맞습니다.'}`;
+  if(k==='scary')return d.maniacsBehind?`맞는 고려입니다. 뒤에 매니악이 ${d.maniacsBehind}명 있어 리레이즈를 자주 받습니다. 다만 상위 ${pc(rec*.6)} 정도의 강한 핸드는 오히려 그 리레이즈를 반기는 핸드입니다.`:`뒤에 매니악은 없습니다. 닛과 레귤러는 강한 핸드로만 반격하므로 지나치게 겁낼 필요는 없습니다.`;
+  if(k==='steal')return ok(d.steal>.45,`좋은 판단입니다. 모두 폴드할 확률이 약 ${pc(d.steal)}로 높아서 스틸만으로도 이득입니다.`,`모두 폴드할 확률이 약 ${pc(d.steal)}로 낮습니다. 뒤에 콜을 잘 하는 상대가 있어 순수 스틸은 잘 안 통합니다.`);
+  if(k==='value'||k==='init')return ok(h<rec,`상위 ${pc(h)} 핸드라 레이즈로 팟을 키울 가치가 있습니다.`,`상위 ${pc(h)} 핸드는 권장 범위(상위 ${pc(rec)}) 밖이라 주도권만으로는 손해를 메우기 어렵습니다.`);
+  if(k==='cheap')return`림프는 싸 보이지만, 뒤에서 레이즈가 나오면 손해를 보고 포지션도 없이 큰 팟을 치게 됩니다. 들어갈 핸드라면 레이즈, 아니면 폴드가 보통 더 낫습니다${d.isSB?'. SB 컴플리트는 예외적으로 괜찮은 경우가 많습니다.':'.'}`;
+  if(k==='trap')return h<.04?'아주 강한 핸드(상위 4% 안쪽)라면 매니악이 뒤에 있을 때 림프 후 리레이즈 트랩도 가능합니다. 다만 보통은 레이즈가 더 많은 칩을 법니다.':`상위 ${pc(h)} 핸드는 트랩할 만큼 강하지 않습니다.`;
+  return`BB에서 추가 비용 없이 플랍을 보는 건 언제나 괜찮은 선택입니다.`}
+ const pr=r?`${nm} 예상 범위 중 나보다 앞선 핸드 약 ${pc(r.ahead)}, 뒤진 핸드·블러프 약 ${pc(r.air)}${r.draw>.01?`, 강한 드로우 약 ${pc(r.draw)}`:''}.`:'';
+ switch(k){
+  case'strong':return ok(r&&r.ahead>=.55,`맞습니다. ${pr}`,`${pr} 생각보다 앞선 핸드 비율이 낮습니다.${call&&call.v>0?` 콜 기대값은 약 ${sg(call.v)}였습니다.`:''}`);
+  case'odds':return d.toCall>0?ok(d.act.type==='call'?eq>=req-.03:eq<req,`내 승률 약 ${pc(eq)}, 필요한 승률 ${pc(req)}로 판단이 맞습니다.`,`내 승률 약 ${pc(eq)}, 필요한 승률 ${pc(req)}라 계산이 반대입니다.`):'';
+  case'safe':return call&&call.v>0?`콜 기대값이 약 ${sg(call.v)}로 플러스였습니다. 캐시게임이라면 손해 보는 폴드지만, 토너먼트 버블처럼 살아남는 게 중요한 상황이라면 이해되는 선택입니다.`:`맞습니다. 콜 기대값이 ${sg(call?call.v:0)}로 마이너스라 스택을 지키는 게 이득입니다.`;
+  case'bluff':return ok(r&&r.air>=req,`${pr} 블러프·약한 핸드 비율이 필요한 승률 ${pc(req)}보다 높아서 블러프캐치가 성립합니다.${d.rrShown==='maniac'?' 매니악 상대라 특히 좋은 판단입니다.':''}`,`${pr} 블러프 비율이 필요한 승률 ${pc(req)}보다 낮습니다.${d.rrShown==='nit'?' 닛은 블러프를 거의 하지 않습니다.':''}`);
+  case'draw':return dr&&dr.strong?ok(dr.strong/dr.n+(d.effStack>d.pot*3?.05:0)>=req,`다음 카드에 완성될 확률 약 ${pc(dr.strong/dr.n)}(아웃츠 ${dr.strong}장), 필요한 승률 ${pc(req)}입니다.${d.effStack>d.pot*3?' 남은 스택이 깊어 완성 시 더 받을 수 있는 임플라이드 오즈도 있습니다.':''}`,`다음 카드에 완성될 확률이 약 ${pc(dr.strong/dr.n)}(아웃츠 ${dr.strong}장)로, 필요한 승률 ${pc(req)}에 못 미칩니다.`):'✘ 이 시점에 스트레이트·플러시 드로우는 없었습니다.';
+  case'trap':if(d.toCall>0)return ok(eq>=.62&&(d.rrShown==='maniac'||d.rrShown==='tag'),`승률 약 ${pc(eq)}로 강하고, ${nm}은 공격적인 성향이라 계속 베팅해 줄 가능성이 높습니다.`,eq<.62?`승률 약 ${pc(eq)}로 트랩할 만큼 강하지 않습니다.`:`${nm}은 공격적이지 않아 트랩하면 추가 베팅을 잘 받지 못합니다. 직접 레이즈하는 편이 낫습니다.`);
+   return ok(eq>=.6&&d.hasManiac,`승률 약 ${pc(eq)}로 강하고 매니악이 남아 있어 체크 후 베팅을 받을 가능성이 높습니다.`,eq<.6?`승률 약 ${pc(eq)}로 트랩할 만큼 강하지 않습니다.`:'남은 상대가 먼저 베팅을 잘 하지 않는 성향이라 트랩보다 직접 베팅이 낫습니다.');
+  case'control':return ok(eq<.62,`승률 약 ${pc(eq)}의 중간 강도 핸드라 팟을 작게 유지하는 건 합리적입니다.`,`승률 약 ${pc(eq)}로 강한 핸드입니다. 팟을 키워야 할 때입니다.`);
+  case'give':return ok(eq<.35,`승률 약 ${pc(eq)}로 약하니 포기가 무난합니다.${d.onlyNit?' 다만 닛 상대로는 작은 블러프 베팅도 통합니다.':''}`,`승률 약 ${pc(eq)}로 포기하기엔 아깝습니다.`);
+  case'value':{const eqC=Math.max(.05,eq-.12);return ok(eqC>=.5,`상대가 콜할 때도 이길 확률이 약 ${pc(eqC)}라 밸류 베팅이 성립합니다.`,`상대가 콜하는 핸드들 상대로는 이길 확률이 약 ${pc(eqC)}로 낮아, 밸류보다는 사실상 블러프에 가깝습니다.`)}
+  case'rbluff':{const R=d.myR||0,risk=R-d.heroBet,be=risk/(risk+d.pot),f=R?raiseEV(d,R)[1]:0;return ok(f>=be,`모두 폴드할 확률 약 ${pc(f)}가 손익분기 ${pc(be)}보다 높아 블러프만으로 이득입니다.`,`모두 폴드할 확률이 약 ${pc(f)}로, 손익분기 ${pc(be)}에 못 미칩니다.${d.hasStation?' 콜링 스테이션은 잘 폴드하지 않습니다.':''}`)}
+ }
+ const R=d.myR||0,risk=R-d.heroBet,be=risk/(risk+d.pot),f=R?raiseEV(d,R)[1]:0;
+ if(k==='semi')return dr&&dr.strong?`모두 폴드할 확률 약 ${pc(f)}에 더해, 콜을 받아도 다음 카드에 약 ${pc(dr.strong/dr.n)} 확률로 완성됩니다. ${f+dr.strong/dr.n>=be?'✔ 세미블러프로 충분히 성립합니다.':'✘ 두 가지를 합쳐도 위험 대비 부족합니다.'}`:'✘ 이 시점에 강한 드로우가 없어 세미블러프라기보다 순수 블러프였습니다.';
+ if(k==='protect')return r&&r.draw>.1?`✔ ${nm} 범위의 약 ${pc(r.draw)}가 강한 드로우라 지금 베팅해서 공짜 카드를 주지 않는 게 의미 있습니다.`:`${nm} 범위에 강한 드로우는 약 ${pc(r?r.draw:0)}로 많지 않습니다. 보호보다는 밸류나 블러프 관점으로 판단하세요.`;
+ return''}
 // ---------- rendering ----------
 function setStatus(t){if(G.phase!=='play')return;const s=$('#panel .status.live');if(s)s.textContent=t;else $('#panel').innerHTML=`<div class="status live">${t}</div>`}
 function render(){
