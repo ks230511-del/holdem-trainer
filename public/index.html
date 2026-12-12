@@ -617,7 +617,7 @@ function renderFeedback(){
  renderStat();if(T){tAfterHand(score);renderInfo()}
  const showC=P.filter(p=>!p.folded).length>1;
 
- $('#panel').innerHTML=`<div class="res"><span class="big ${net>0?'pos-up':net<0?'pos-dn':''}">${net>0?'+':''}${bbs(net)}</span>
+ $('#panel').innerHTML=`<div id="topnx" style="display:flex;justify-content:flex-end;margin-bottom:8px">${topNxHTML()}</div><div class="res"><span class="big ${net>0?'pos-up':net<0?'pos-dn':''}">${net>0?'+':''}${bbs(net)}</span>
   <span>${net>0?'이번 핸드를 이겼습니다':net<0?'이번 핸드에서 잃었습니다':'본전입니다'}${showC?'':' (쇼다운 없이 종료)'}</span>
   ${score!=null?`<span class="score">결정 점수 <b>${score}</b>/100 · ${cnt.map(([k,v])=>`${k} ${v}`).join(' · ')}</span>`:''}</div>
   ${keyHTML()}<h2>결정별 피드백</h2><div class="scale">${LV.slice().reverse().map(l=>`<span class="gr g-${l[1]}">${l[1]}</span>`).join('')}</div>
@@ -898,8 +898,9 @@ function tFootHTML(){
  return`<div style="flex-basis:100%"><div class="res" style="margin:6px 0"><span class="big ${pay?'pos-up':''}">${place}위</span><span>${place===1?'우승':pay?'상금권 입상':'탈락'}${pay?` (상금 ${pay}%)`:''} · 총 엔트리 ${T.entries} · ${T.hand}핸드 · 평균 결정 점수 ${avg??'-'}점</span></div>
  <p class="score">처음 보는 플레이어들의 실제 성향이 위 공개 목록과 테이블 정보에 표시됩니다.</p></div><button class="btn gold" id="nx">새 토너먼트</button>`;
 }
-function bindFoot(){const nx=$('#nx');if(nx)nx.onclick=T?(T.over?startTournament:nextTHand):newScenario;const rb=$('#rb');if(rb)rb.onclick=heroRebuy;const qt=$('#qt');if(qt)qt.onclick=heroQuit}
-function renderFeedbackFoot(){const f=$('#foot');if(f){f.innerHTML=tFootHTML();bindFoot();renderInfo();const rv=$('.reveal');if(rv)rv.outerHTML=revealHTML()}}
+function topNxHTML(){if(T&&T.heroBust)return'';return`<button class="btn gold" id="nx-top">${T?(T.over?'새 토너먼트':'다음 핸드'):'다음 상황'}</button>`}
+function bindFoot(){const tn=$('#nx-top');if(tn)tn.onclick=()=>{const b=$('#nx');if(b)b.click()};const nx=$('#nx');if(nx)nx.onclick=T?(T.over?startTournament:nextTHand):newScenario;const rb=$('#rb');if(rb)rb.onclick=heroRebuy;const qt=$('#qt');if(qt)qt.onclick=heroQuit}
+function renderFeedbackFoot(){const f=$('#foot');if(f){f.innerHTML=tFootHTML();const tp=$('#topnx');if(tp)tp.innerHTML=topNxHTML();bindFoot();renderInfo();const rv=$('.reveal');if(rv)rv.outerHTML=revealHTML()}}
 function renderStat(){try{const s=JSON.parse(localStorage.getItem('holdem-trainer-v1'));if(s&&s.h)$('#stat').innerHTML=`누적 ${s.h}핸드 · 평균 점수 ${s.n?Math.round(s.s/s.n):'-'} · 손익 ${s.net>=0?'+':''}${Math.round(s.net*10)/10}BB`}catch(e){}}
 let quitArm=0;
 function guard(fn,btn){return()=>{if(T&&!T.over){if(Date.now()-quitArm>3000){quitArm=Date.now();const o=btn.textContent;btn.textContent='진행 중인 토너먼트를 그만둘까요? 한 번 더 누르세요';setTimeout(()=>btn.textContent=o,3000);return}}quitArm=0;fn()}}
