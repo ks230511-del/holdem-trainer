@@ -6,7 +6,7 @@
 //   ANTHROPIC_API_KEY  (Secret)  운영자 API 키
 //   ACCESS_CODES       (Secret)  "이름:코드,이름:코드" 형식. 예) "민수:river77,지훈:ace-high"
 //   DAILY_LIMIT        (선택)    코드 하나당 하루 코치 질문 수. 기본 30. USAGE KV가 연결돼 있을 때만 적용
-//   MODEL              (선택)    기본 claude-opus-5-5
+//   MODEL              (선택)    기본 claude-haiku-5-5
 // KV 바인딩 USAGE (선택): 하루 사용량 집계용.
 import Anthropic from '@anthropic-ai/sdk';
 import GAME from '../public/index.html';
@@ -87,12 +87,10 @@ async function coach(req, env, code) {
   const w = writable.getWriter(), enc = new TextEncoder();
   (async () => {
     try {
-      const stream = client.beta.messages.stream({
-        model: env.MODEL || 'claude-opus-5-5',
+      const stream = client.messages.stream({
+        model: env.MODEL || 'claude-haiku-5-5',
         max_tokens: 8000,
         output_config: { effort: 'medium' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
         system: SYSTEM,
         messages,
       });

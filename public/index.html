@@ -640,8 +640,7 @@ async function serverAsk(msgs,onText){
 async function apiAsk(msgs,onText){
  if(!SDK){const m=await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.14.0/+esm');SDK=m.default??m.Anthropic}
  const client=new SDK({apiKey:getKey(),dangerouslyAllowBrowser:true});
- const stream=client.beta.messages.stream({model:'claude-opus-5-5',max_tokens:8000,output_config:{effort:'medium'},
-  betas:['server-side-fallback-2026-07-01'],fallbacks:'default',messages:msgs});
+ const stream=client.messages.stream({model:'claude-haiku-5-5',max_tokens:8000,output_config:{effort:'medium'},messages:msgs});
  let text='';stream.on('text',d=>{text+=d;onText(text)});
  const fin=await stream.finalMessage();
  if(fin.stop_reason==='refusal')throw{text:'코치가 이 질문에는 답할 수 없습니다. 다르게 물어봐 주세요.'};
